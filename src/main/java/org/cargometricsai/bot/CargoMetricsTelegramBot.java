@@ -171,7 +171,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
             notifyAdmin(chatId, response);
 
         } catch (Exception e) {
-            log.error("Ошибка анализа для chatId {}: {}", chatId, e.getMessage(), e);
+            log.warn("Ошибка анализа изображения: chatId={}, errorType={}", chatId, e.getClass().getSimpleName());
             sendMessage(chatId, SAFE_ERROR_MSG);
         }
     }
@@ -245,7 +245,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
             notifyAdmin(chatId, response);
 
         } catch (Exception e) {
-            log.error("Ошибка анализа медиаальбома для chatId {}: {}", chatId, e.getMessage(), e);
+            log.warn("Ошибка анализа медиаальбома: chatId={}, errorType={}", chatId, e.getClass().getSimpleName());
             sendMessage(chatId, SAFE_ERROR_MSG);
         }
     }
@@ -289,7 +289,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
         try {
             telegramClient.execute(message);
         } catch (TelegramApiException e) {
-            log.error("Failed to send message: {}", e.getMessage());
+            log.warn("Не удалось отправить сообщение с клавиатурой: errorType={}", e.getClass().getSimpleName());
         }
     }
 
@@ -302,7 +302,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
         try {
             telegramClient.execute(message);
         } catch (TelegramApiException e) {
-            log.error("Failed to send message to chatId {}: {}", chatId, e.getMessage());
+            log.warn("Не удалось отправить сообщение: chatId={}, errorType={}", chatId, e.getClass().getSimpleName());
         }
     }
 
@@ -310,7 +310,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
         try {
             sendMessage(chatId, ANALYSIS_STARTED_MSG);
         } catch (Exception e) {
-            log.warn("Не удалось отправить уведомление о начале анализа для chatId {}: {}", chatId, e.getMessage());
+            log.warn("Не удалось отправить уведомление о начале анализа: chatId={}, errorType={}", chatId, e.getClass().getSimpleName());
         }
     }
 
@@ -324,7 +324,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
                     .build();
             telegramClient.execute(adminMessage);
         } catch (TelegramApiException e) {
-            log.error("Failed to notify admin: {}", e.getMessage());
+            log.warn("Не удалось уведомить администратора: errorType={}", e.getClass().getSimpleName());
         }
     }
 
@@ -350,7 +350,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
             }
 
         } catch (TelegramApiException e) {
-            log.error("Ошибка обработки CallbackQuery от user {}: {}", userId, e.getMessage());
+            log.warn("Ошибка обработки CallbackQuery: userId={}, errorType={}", userId, e.getClass().getSimpleName());
         }
     }
 
@@ -374,7 +374,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
                     .build();
             telegramClient.execute(adminMessage);
         } catch (TelegramApiException e) {
-            log.error("Failed to notify admin about connection request: {}", e.getMessage());
+            log.warn("Не удалось уведомить администратора о запросе подключения: errorType={}", e.getClass().getSimpleName());
         }
     }
 
