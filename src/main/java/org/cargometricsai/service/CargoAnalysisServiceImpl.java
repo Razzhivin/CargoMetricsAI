@@ -196,6 +196,6 @@ public class CargoAnalysisServiceImpl implements CargoAnalysisService {
             return text.substring(fallbackStart, fallbackEnd + 1);
         }
 
-        throw new RuntimeException("В ответе нейросети не обнаружен валидный JSON-блок. Исходный текст: " + text);
+        throw new RuntimeException("В ответе нейросети не обнаружен валидный JSON-блок");
     }
 }
