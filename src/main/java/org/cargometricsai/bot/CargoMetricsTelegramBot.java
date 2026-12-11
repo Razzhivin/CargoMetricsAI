@@ -45,6 +45,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
 
     private static final Logger log = LoggerFactory.getLogger(CargoMetricsTelegramBot.class);
     private static final String SAFE_ERROR_MSG = "⚠️ Не удалось обработать фотографии. Пожалуйста, убедитесь, что отправляете четкие изображения (до 3 штук), и попробуйте еще раз.";
+    private static final String ANALYSIS_STARTED_MSG = "📸 <b>Фото получено!</b>\n\n🔍 Анализирую ваш груз: определяю габариты, вес, объём и подходящий транспорт.\n\n⏳ Обычно анализ занимает 30–50 секунд. Пожалуйста, дождитесь результата.";
 
     private final CargoAnalysisService cargoAnalysisService;
     private final TrialRateLimiterService rateLimiter;
@@ -143,6 +144,8 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
         }
 
         try {
+            sendAnalysisStartedMessage(chatId);
+
             InMemoryMultipartFile file = downloadImage(fileId, 0);
 
             RequestMetadata metadata = new RequestMetadata(
@@ -210,6 +213,8 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
         }
 
         try {
+            sendAnalysisStartedMessage(chatId);
+
             List<org.springframework.web.multipart.MultipartFile> files = new ArrayList<>();
             for (int i = 0; i < fileIds.size(); i++) {
                 log.info("Скачивание файла {}/{} из Telegram", i + 1, fileIds.size());
@@ -297,7 +302,15 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
         try {
             telegramClient.execute(message);
         } catch (TelegramApiException e) {
-            log.error("Failed to send message: {}", e.getMessage());
+            log.error("Failed to send message to chatId {}: {}", chatId, e.getMessage());
+        }
+    }
+
+    private void sendAnalysisStartedMessage(Long chatId) {
+        try {
+            sendMessage(chatId, ANALYSIS_STARTED_MSG);
+        } catch (Exception e) {
+            log.warn("Не удалось отправить уведомление о начале анализа для chatId {}: {}", chatId, e.getMessage());
         }
     }
 
