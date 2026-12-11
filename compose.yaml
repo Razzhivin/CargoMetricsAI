@@ -1,0 +1,16 @@
+services:
+  cargometricsai:
+    image: ${CARGOMETRICS_IMAGE:-cargometricsai:pilot}
+    build:
+      context: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    mem_limit: 512m
+    cpus: 0.75
+    init: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
