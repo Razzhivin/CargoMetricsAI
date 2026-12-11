@@ -434,17 +434,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
             return "image/webp";
         }
 
-        log.warn("Неизвестная сигнатура файла, первые 100 байт: {}", extractHexSignature(bytes));
+        log.warn("Неизвестный формат изображения: size={}, mimeType=unknown", bytes.length);
         throw new IllegalStateException("Неизвестный формат изображения из Telegram");
-    }
-
-    private String extractHexSignature(byte[] bytes) {
-        int limit = Math.min(bytes.length, 100);
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < limit; i++) {
-            if (i > 0) sb.append(" ");
-            sb.append(String.format("%02X", bytes[i] & 0xFF));
-        }
-        return sb.toString();
     }
 }

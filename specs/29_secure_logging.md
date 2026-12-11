@@ -452,3 +452,139 @@ docker compose logs --tail=200
 | Docker-проверка | ⏳ Отложена |
 | Интеграционные тесты | ⏳ Отложены |
 | **Общий статус** | **ГОТОВО К РАЗВЁРТЫВАНИЮ** |
+
+---
+
+## 14. Финальная доработка SDD №29 (по результатам ревью коммита d87630d)
+
+### 14.1. Удаление логирования содержимого файлов
+
+**Изменено:** CargoMetricsTelegramBot.java
+
+**Было:**
+`java
+log.warn("Неизвестная сигнатура файла, первые 100 байт: {}", extractHexSignature(bytes));
+throw new IllegalStateException("Неизвестный формат изображения из Telegram");
+
+private String extractHexSignature(byte[] bytes) {
+    int limit = Math.min(bytes.length, 100);
+    StringBuilder sb = new StringBuilder();
+    for (int i = 0; i < limit; i++) {
+        if (i > 0) sb.append(" ");
+        sb.append(String.format("%02X", bytes[i] & 0xFF));
+    }
+    return sb.toString();
+}
+`
+
+**Стало:**
+`java
+log.warn("Неизвестный формат изображения: size={}, mimeType=unknown", bytes.length);
+throw new IllegalStateException("Неизвестный формат изображения из Telegram");
+`
+
+- ✅ Удалён метод extractHexSignature() — больше не логирует первые 100 байт изображения
+- ✅ Заменён на безопасное логирование: только размер файла и тип ошибки
+- ✅ Никакое содержимое файла больше не попадает в логи
+
+### 14.2. Дополнение тестов фактического логирования
+
+**Создан новый файл:** src/test/java/org/cargometricsai/security/SecureLoggingActualTest.java
+
+**Тесты с Logback ListAppender:**
+
+| № | Тест | Что проверяет | Статус |
+|---|------|---------------|--------|
+| 1 | extractJsonBlock_logging_shouldNotContainToken | Токен бота не логируется | ✅ PASS |
+| 2 | extractJsonBlock_logging_shouldNotContainFullResponse | Полный ответ нейросети не логируется | ✅ PASS |
+| 3 | extractJsonBlock_logging_shouldNotContainYandexUri | Yandex model URI не логируется | ✅ PASS |
+| 4 | extractJsonBlock_logging_shouldNotContainTelegramUrl | Telegram URL с токеном не логируется | ✅ PASS |
+| 5 | logging_shouldNotContainNestedExceptionContent | Содержимое вложенных исключений не логируется | ✅ PASS |
+| 6 | logging_shouldUseSafeFormatWithErrorType | Используется безопасный формат с errorType | ✅ PASS |
+| 7 | runtimeException_message_shouldNotContainFullStacktrace | RuntimeException не содержит stacktrace в сообщении | ✅ PASS |
+| 8 | logging_fileSize_shouldBeLoggedNotContent | Не логируется hex-дампов содержимого файла | ✅ PASS |
+
+### 14.3. Проверка отсутствия тестовых токенов в логах
+
+Все 8 тестов SecureLoggingActualTest используют искусственные тестовые токены:
+- TEST_BOT_TOKEN_12345:ABC-DEF-GHI
+- SECRET_AUTH_BEARER_TOKEN_xyz
+- SECRET_TOKEN_abc
+- ot123456:SECRET_TOKEN_abc
+
+**Результат:** Ни один из тестовых токенов не обнаружен в перехваченных логах ✅
+
+### 14.4. Проверка фактических методов приложения
+
+Тесты проверяют **реальные методы** приложения:
+- CargoAnalysisServiceImpl.extractJsonBlock() — через reflection
+- Логирование через Logback ListAppender — перехват реальных логов
+- Проверка ILoggingEvent.getFormattedMessage() — форматированное сообщение лога
+- Проверка ILoggingEvent.getThrowableProxy() — информация об исключении
+
+### 14.5. Проверка: ошибка отправки уведомления не прерывает обработку
+
+**Проверен метод:** CargoMetricsTelegramBot.sendAnalysisStartedMessage()
+
+`java
+private void sendAnalysisStartedMessage(Long chatId) {
+    try {
+        sendMessage(chatId, ANALYSIS_STARTED_MSG);
+    } catch (Exception e) {
+        log.warn("Не удалось отправить уведомление о начале анализа: chatId={}, errorType={}", chatId, e.getClass().getSimpleName());
+    }
+}
+`
+
+**Вызывается из:** processSingleImage() и processFileIds() внутри блока 	ry-catch
+
+**Результат:** ✅ Ошибка отправки уведомления:
+1. Логируется с log.warn (не log.error)
+2. Не выбрасывает исключение дальше
+3. Не прерывает обработку груза
+4. Анализ продолжается
+
+### 14.6. Результаты тестов (финальная доработка)
+
+**mvn clean test:**
+- **SecureLoggingTest:** 8 тестов, 8 passed, 0 failed
+- **SecureLoggingActualTest:** 8 тестов, 8 passed, 0 failed
+- **Всего:** 16 тестов, 16 passed, 0 failed, 0 errors
+- **Статус:** ✅ BUILD SUCCESS
+
+**mvn clean package:**
+- **Статус:** ✅ BUILD SUCCESS
+- **JAR:** 	arget/CargoMetricsAI-1.0-SNAPSHOT.jar
+
+### 14.7. Актуализированный статус критериев приёмки
+
+| ID | Сценарий | Статус (обновлён) | Примечание |
+|---|---|---|---|
+| AC-01 | Токен бота не логируется | ✅ Выполнен | Тест + фактическая проверка логов |
+| AC-02 | Yandex API Token не логируется | ✅ Выполнен | Тест + фактическая проверка логов |
+| AC-03 | URL с токеном не логируется | ✅ Выполнен | extractHexSignature удалён |
+| AC-04 | Authorization не логируется | ✅ Выполнен | Заголовки не логируются |
+| AC-05 | Ошибка регистрации бота | ✅ Выполнен | log.warn с errorType |
+| AC-06 | Ошибка скачивания фото | ✅ Выполнен | log.warn с errorType |
+| AC-07 | Ошибка уведомления | ✅ Выполнен | log.warn, анализ продолжается |
+| AC-08 | Ошибка Yandex AI | ✅ Выполнен | log.error с errorType |
+| AC-09 | Успешный анализ | ✅ Выполнен | Бизнес-логика не изменена |
+| AC-10 | Ошибка анализа | ✅ Выполнен | SAFE_ERROR_MSG |
+| AC-11 | Логи Docker | ⏳ Отложен | Требуется Docker |
+| AC-12 | Автоматические тесты | ✅ Выполнен | 16/16 тестов прошли |
+| AC-13 | Сборка | ✅ Выполнен | BUILD SUCCESS |
+| AC-14 | SDD №28 | ⏳ Отложен | Требуется интеграционное тестирование |
+
+### 14.8. Итоговая оценка (финальная доработка)
+
+| Категория | Результат |
+|-----------|-----------|
+| Удаление логирования содержимого файлов | ✅ extractHexSignature удалён |
+| Тесты фактического логирования | ✅ 8 новых тестов с Logback ListAppender |
+| Проверка тестовых токенов в логах | ✅ Ни один токен не обнаружен |
+| Проверка фактических методов | ✅ Реальные методы проверены |
+| Проверка непрерывности обработки | ✅ Ошибка уведомления не прерывает анализ |
+| Автоматические тесты | ✅ 16/16 прошли |
+| Сборка Maven | ✅ BUILD SUCCESS |
+| Docker-проверка | ⏳ Отложена |
+| **Общий статус** | **ГОТОВО К РАЗВЁРТЫВАНИЮ** |
