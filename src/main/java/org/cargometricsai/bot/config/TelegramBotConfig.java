@@ -50,8 +50,8 @@ public class TelegramBotConfig {
                     log.info("=== TELEGRAM БОТ УСПЕШНО ЗАРЕГИСТРИРОВАН И СЛУШАЕТ ОБНОВЛЕНИЯ ===");
                     return;
                 } catch (Exception e) {
-                    log.warn("Попытка {}/{} регистрации Telegram-бота не удалась: {}. Повтор через 15 сек...",
-                            attempt, maxRetries, e.getMessage());
+                    log.warn("Попытка {}/{} регистрации Telegram-бота не удалась: errorType={}",
+                            attempt, maxRetries, e.getClass().getSimpleName());
                     try {
                         Thread.sleep(15_000);
                     } catch (InterruptedException ie) {

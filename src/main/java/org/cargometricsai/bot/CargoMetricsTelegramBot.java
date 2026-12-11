@@ -45,6 +45,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
 
     private static final Logger log = LoggerFactory.getLogger(CargoMetricsTelegramBot.class);
     private static final String SAFE_ERROR_MSG = "⚠️ Не удалось обработать фотографии. Пожалуйста, убедитесь, что отправляете четкие изображения (до 3 штук), и попробуйте еще раз.";
+    private static final String ANALYSIS_STARTED_MSG = "📸 <b>Фото получено!</b>\n\n🔍 Анализирую ваш груз: определяю габариты, вес, объём и подходящий транспорт.\n\n⏳ Обычно анализ занимает 30–50 секунд. Пожалуйста, дождитесь результата.";
 
     private final CargoAnalysisService cargoAnalysisService;
     private final TrialRateLimiterService rateLimiter;
@@ -143,6 +144,8 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
         }
 
         try {
+            sendAnalysisStartedMessage(chatId);
+
             InMemoryMultipartFile file = downloadImage(fileId, 0);
 
             RequestMetadata metadata = new RequestMetadata(
@@ -168,7 +171,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
             notifyAdmin(chatId, response);
 
         } catch (Exception e) {
-            log.error("Ошибка анализа для chatId {}: {}", chatId, e.getMessage(), e);
+            log.warn("Ошибка анализа изображения: chatId={}, errorType={}", chatId, e.getClass().getSimpleName());
             sendMessage(chatId, SAFE_ERROR_MSG);
         }
     }
@@ -210,6 +213,8 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
         }
 
         try {
+            sendAnalysisStartedMessage(chatId);
+
             List<org.springframework.web.multipart.MultipartFile> files = new ArrayList<>();
             for (int i = 0; i < fileIds.size(); i++) {
                 log.info("Скачивание файла {}/{} из Telegram", i + 1, fileIds.size());
@@ -240,7 +245,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
             notifyAdmin(chatId, response);
 
         } catch (Exception e) {
-            log.error("Ошибка анализа медиаальбома для chatId {}: {}", chatId, e.getMessage(), e);
+            log.warn("Ошибка анализа медиаальбома: chatId={}, errorType={}", chatId, e.getClass().getSimpleName());
             sendMessage(chatId, SAFE_ERROR_MSG);
         }
     }
@@ -284,7 +289,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
         try {
             telegramClient.execute(message);
         } catch (TelegramApiException e) {
-            log.error("Failed to send message: {}", e.getMessage());
+            log.warn("Не удалось отправить сообщение с клавиатурой: errorType={}", e.getClass().getSimpleName());
         }
     }
 
@@ -297,7 +302,15 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
         try {
             telegramClient.execute(message);
         } catch (TelegramApiException e) {
-            log.error("Failed to send message: {}", e.getMessage());
+            log.warn("Не удалось отправить сообщение: chatId={}, errorType={}", chatId, e.getClass().getSimpleName());
+        }
+    }
+
+    private void sendAnalysisStartedMessage(Long chatId) {
+        try {
+            sendMessage(chatId, ANALYSIS_STARTED_MSG);
+        } catch (Exception e) {
+            log.warn("Не удалось отправить уведомление о начале анализа: chatId={}, errorType={}", chatId, e.getClass().getSimpleName());
         }
     }
 
@@ -311,7 +324,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
                     .build();
             telegramClient.execute(adminMessage);
         } catch (TelegramApiException e) {
-            log.error("Failed to notify admin: {}", e.getMessage());
+            log.warn("Не удалось уведомить администратора: errorType={}", e.getClass().getSimpleName());
         }
     }
 
@@ -337,7 +350,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
             }
 
         } catch (TelegramApiException e) {
-            log.error("Ошибка обработки CallbackQuery от user {}: {}", userId, e.getMessage());
+            log.warn("Ошибка обработки CallbackQuery: userId={}, errorType={}", userId, e.getClass().getSimpleName());
         }
     }
 
@@ -361,7 +374,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
                     .build();
             telegramClient.execute(adminMessage);
         } catch (TelegramApiException e) {
-            log.error("Failed to notify admin about connection request: {}", e.getMessage());
+            log.warn("Не удалось уведомить администратора о запросе подключения: errorType={}", e.getClass().getSimpleName());
         }
     }
 
@@ -421,17 +434,7 @@ public class CargoMetricsTelegramBot implements LongPollingSingleThreadUpdateCon
             return "image/webp";
         }
 
-        log.warn("Неизвестная сигнатура файла, первые 100 байт: {}", extractHexSignature(bytes));
+        log.warn("Неизвестный формат изображения: size={}, mimeType=unknown", bytes.length);
         throw new IllegalStateException("Неизвестный формат изображения из Telegram");
-    }
-
-    private String extractHexSignature(byte[] bytes) {
-        int limit = Math.min(bytes.length, 100);
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < limit; i++) {
-            if (i > 0) sb.append(" ");
-            sb.append(String.format("%02X", bytes[i] & 0xFF));
-        }
-        return sb.toString();
     }
 }

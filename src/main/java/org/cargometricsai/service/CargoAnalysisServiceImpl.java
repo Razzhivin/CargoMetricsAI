@@ -95,7 +95,7 @@ public class CargoAnalysisServiceImpl implements CargoAnalysisService {
 
                 log.info("Изображение успешно закодировано с типом контента: {}", contentType);
             } catch (Exception e) {
-                log.error("Критическая ошибка кодирования изображения для арендатора: {}", metadata.tenantId(), e);
+                log.error("Критическая ошибка кодирования изображения: tenantId={}, errorType={}", metadata.tenantId(), e.getClass().getSimpleName());
                 throw new RuntimeException("Ошибка конвертации изображения", e);
             }
         }
@@ -160,7 +160,8 @@ public class CargoAnalysisServiceImpl implements CargoAnalysisService {
             );
 
         } catch (JsonProcessingException e) {
-            throw new RuntimeException("Ошибка парсинга JSON: " + e.getMessage(), e);
+            log.error("Ошибка парсинга JSON от Yandex AI: errorType={}", e.getClass().getSimpleName());
+            throw new RuntimeException("Ошибка парсинга JSON от Yandex AI", e);
         }
     }
 
@@ -195,6 +196,6 @@ public class CargoAnalysisServiceImpl implements CargoAnalysisService {
             return text.substring(fallbackStart, fallbackEnd + 1);
         }
 
-        throw new RuntimeException("В ответе нейросети не обнаружен валидный JSON-блок. Исходный текст: " + text);
+        throw new RuntimeException("В ответе нейросети не обнаружен валидный JSON-блок");
     }
 }
